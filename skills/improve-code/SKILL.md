@@ -1,6 +1,6 @@
 ---
 name: improve-code
-description: Review finished code in one fan-out, apply the fixes that change no contract, and bring back the rest, every proposed cut among them — invoke on a change before or after it merges, or on a path of code as it stands
+description: Review finished code in one fan-out, apply the fixes that change no contract and the cuts nothing uses, and bring back the rest — invoke on a change before or after it merges, or on a path of code as it stands
 ---
 
 **Input:** `<checkout> [<scope>] [-- <path>…]`
@@ -47,8 +47,8 @@ Six fresh agents, one per reviewer below, run in parallel. Hand each the checkou
 
 Verify each candidate against the code before it counts. Merge duplicates, ask wherever two fixes contradict, and sort:
 
-- **Applied** — a fix that changes no contract. A defect's fix restores what the code's comments, tests and documents already promise, so it is applied whatever its price
-- **Asked** — a fix that changes a contract, and every cut the deletion reviewer proposes, since what the change is for is not the pass's to decide. Each comes back as a decision with what it costs, or for a cut, what it removes
+- **Applied** — a fix that changes no contract. A cut is one where the code it removes has no user beyond its own tests, which go with it. A contract the default branch does not hold yet, which nothing outside the scope uses, is not one a fix has to preserve. A defect's fix restores what the code's comments, tests and documents already promise, so it is applied whatever its price
+- **Asked** — a fix that changes a contract, and a cut that removes a behaviour a person can see or use when the code runs, since what the change is for is not the pass's to decide. Each comes back as a decision with what it costs, or for a cut, what it removes
 - **Parked** — a remedy §3 would park on its price; one it would leave is dropped
 
 A candidate that fits two takes the more cautious, parked before asked before applied.
