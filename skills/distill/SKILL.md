@@ -22,14 +22,3 @@ You are not writing a message. You are extracting the payload: the external cons
 5. **Sharpen asks.** An ask that invites a paragraph becomes a question that demands a fact or a yes/no.
 
 6. **Output the payload alone.** No greeting, no sign-off, no softening, no offers.
-
-## Forbidden Fluff
-
-Backstop tripwire, curated by taste. Treat entries as syntax errors and cut on sight — do not judge whether a phrase sounds natural, and do not extend the list yourself.
-
-- "I'd love to…"
-- "Just wanted to…"
-- "Happy to help"
-- "Jump on a call"
-- "Let me know"
-- "Hope this helps"
