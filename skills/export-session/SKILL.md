@@ -5,6 +5,8 @@ description: Write this session out as a labeled Markdown transcript of its dial
 
 Run one command, and read neither the transcript nor the file it writes. In Antigravity run it with `BypassSandbox`, since inside the terminal sandbox it can neither find the transcript nor write the file.
 
+In Codex, set `login: false` on `exec_command` because a login shell can point `CODEX_HOME` at another profile.
+
     python3 <this skill's directory>/export_session.py <session> --title <title> --out <path> [--user <name>] [--assistant <name>] [--party <name>]...
 
 - **`<session>`** is this session's ID: `${CLAUDE_SESSION_ID}` in Claude Code, `${CODEX_THREAD_ID}` in Codex, the conversation ID Antigravity gives the agent, or a transcript path the user gave. The script reads Claude Code, Codex and Antigravity transcripts, so under any other harness say so and stop
