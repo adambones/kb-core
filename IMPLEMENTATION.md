@@ -16,9 +16,9 @@ Annotate any non-obvious constraint, decision or boundary. The **Cold Reader** q
 
 Four rules govern every comment. Write each to all four; `audit-comments` grades them with a reader that never had the session.
 
-**Format.** Single unwrapped line, no trailing period. Write a newspaper headline: the most insight in the fewest words. Cut words before splitting a line, and split before cutting the insight — a split line is a complete thought, not a continuation. No length cap; a constraint that needs the whole line gets it.
+**Format.** Single unwrapped line, no trailing period. Cut words before splitting a line, and split before cutting the insight — a split line is a complete thought, not a continuation. No length cap; a constraint that needs the whole line gets it.
 
-**Voice.** Code is the specification; comments narrate. The **Source Test** (`core/RUBRIC.md` §1) holds in a comment's form, the code being a comment's source of truth: never restate a mechanism or a symbol the source already shows. Name the mental frame, the unseen constraint, or the user-visible consequence. Two words are enough where they hand the reader a frame the code withholds.
+**Voice.** Code is the specification; comments narrate. The **Source Test** (`core/RUBRIC.md` §1) holds in a comment's form: never restate a mechanism the source already shows.
 
 **Tense.** Comment the present, not the change — **Ghost Correction** (`core/RUBRIC.md` §1) in a comment's form. A true, present-tense sentence explaining why this form is better than the one you replaced is the same failure, and survives every syntactic reading of this rule.
 
