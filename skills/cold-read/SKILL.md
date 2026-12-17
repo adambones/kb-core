@@ -19,6 +19,7 @@ A writer cannot grade what it wrote (**Cold Reader**, `core/RUBRIC.md` §1).
    - every sentence that restates another, in any file handed over
    - every pair of sentences that cannot both be followed, in any file handed over
    - every breach of **No Examples** (`core/RUBRIC.md`)
+   - every sentence that keeps its reader from reading, running or deciding something, with the harm it prevents, or none
 
    For a changed skill:
    - every point where, walking its steps cold, it would stall, guess or need something from outside the files handed over
