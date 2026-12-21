@@ -1,6 +1,6 @@
 # The decision
 
-Answer the ask with a decision: the option you would take, why, what it costs, and each alternative you rejected with the reason it lost. Answer every part the brief says the answer must settle, and where the source cannot settle one, say what would.
+Answer the ask with a decision: the option you would take, why, what it costs, and each alternative you rejected with the reason it lost. Each claim the decision rests on carries the source that settles it. Answer every part the brief says the answer must settle, and where the source cannot settle one, say what would.
 
 A cost is the work an option takes and the risk it carries. Estimate no time the user's own pace decides, and fix a date only where something outside the work fixes it.
 
