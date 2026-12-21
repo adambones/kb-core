@@ -6,10 +6,13 @@ starting `-` excludes a pattern, and one starting `!` includes a pattern past th
 files and the directories node_modules, dist, build and __pycache__. A path named outright, with no glob, overrides
 every exclusion. A file over SEAL_MAX_FILE_BYTES (default 300000) is left out.
 
-`pack` prints a WARNING for each pattern that reached files it left out, with why, and for a pack past 300,000
-characters of file contents. `read` runs Claude Code headless with every tool, MCP server and skill removed, from an
-empty directory, so the reader sees its task, the packed file and the user's own instruction file, and opens nothing.
-Every path argument is relative to the knowledge base's root.
+`pack` numbers the lines of each file it packs and tells the reader so, and prints a WARNING for each pattern that
+reached files it left out, with why, and for a pack past 300,000 characters of file contents. `read` runs Claude Code headless with every tool,
+MCP server and skill removed, from an empty directory, so the reader sees its task, the packed file and the user's own
+instruction file, and opens nothing. The harness still tells it which account it runs under and that account's home
+directory, so a seal cannot hide who is asking. A reader that has not answered in SEAL_READ_SECONDS (default 3600) is
+stopped, and CLAUDE_CODE_MAX_OUTPUT_TOKENS in the caller's environment reaches it, raising the ceiling where a long
+answer comes back cut. Every path argument is relative to the knowledge base's root.
 """
 
 import argparse
@@ -29,8 +32,10 @@ MAX_FILE_BYTES = int(os.environ.get("SEAL_MAX_FILE_BYTES", "300000"))
 BUDGET_CHARS = 300_000
 # Dependency and build output, which a broad glob would sweep in ahead of anyone's content
 DEFAULT_EXCLUDES = ["node_modules", "dist", "build", "__pycache__"]
-# A reader can wait on a usage limit, but not past an hour
-READ_SECONDS = 3600
+# Bounded because a reader can sit on a usage limit, and raisable because a full pack at the highest effort can outlast the bound
+READ_SECONDS = int(os.environ.get("SEAL_READ_SECONDS", "3600"))
+# A failed reader's output can run to a whole answer, and the reason it gives is in the last of it
+FAILURE_TAIL_CHARS = 2000
 
 # The knowledge base is the parent of its core/ checkout, which holds this skill; resolved, since the skills/ link would otherwise put it one level too high
 KB = Path(__file__).resolve().parents[3]
@@ -193,11 +198,23 @@ def fence(text: str) -> str:
     return "`" * max(3, longest + 1)
 
 
+def numbered(text: str) -> str:
+    # A reader with no tools cannot count lines, so a citation by line needs the number on the page
+    # On the newline alone, as git and an editor count lines, where splitlines also breaks on a form feed
+    lines = text.split("\n")
+    # A file's closing newline ends its last line and starts no line of its own
+    if lines[-1] == "":
+        lines.pop()
+    width = len(str(len(lines)))
+    return "\n".join(f"{number:>{width}}\t{line}" for number, line in enumerate(lines, 1))
+
+
 def render(files: Dict[Path, str], root: Path, brief: str) -> str:
-    lines = ["<file_map>", root.name, *print_tree(build_tree(list(files), root)), "</file_map>", "", "<file_contents>"]
+    lines = ["<file_map>", root.name, *print_tree(build_tree(list(files), root)), "</file_map>", "", "<file_contents>",
+             "Each line of a file below opens with its line number and a tab, neither of them part of the file.", ""]
     for path, text in files.items():
         marks = fence(text)
-        lines += [f"File: {shown(path, root)}", f"{marks}{path.suffix.lstrip('.') or 'txt'}", text, marks, ""]
+        lines += [f"File: {shown(path, root)}", f"{marks}{path.suffix.lstrip('.') or 'txt'}", numbered(text), marks, ""]
     lines += ["</file_contents>", "", "<brief>", brief.strip(), "</brief>", ""]
     return "\n".join(lines)
 
@@ -244,7 +261,9 @@ def read(args):
         except subprocess.TimeoutExpired:
             sys.exit(f"seal: the reader gave no answer in {READ_SECONDS} seconds")
     if result.returncode != 0:
-        sys.exit(f"seal: the reader exited {result.returncode}: {result.stderr.strip() or result.stdout.strip()}")
+        # A headless run can put its reason at the end of stdout and no more than a warning on stderr
+        said = "\n".join(part for part in (result.stderr.strip(), result.stdout.strip()[-FAILURE_TAIL_CHARS:]) if part)
+        sys.exit(f"seal: the reader exited {result.returncode}: {said}")
     out.write_text(result.stdout, encoding="utf-8")
     print(f"Wrote: {out} ({len(result.stdout):,} characters)")
 
