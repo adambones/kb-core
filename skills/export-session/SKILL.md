@@ -16,4 +16,6 @@ In Codex, set `login: false` on `exec_command` because a login shell can point `
 - **`--assistant`** is the assistant's name, where it differs from the transcript's default: `Claude` for Claude Code, `Codex` for Codex, `Gemini` for Antigravity
 - **`--party`** names each other party whose reply the user pasted as a message of its own, opening with a line holding only that name, so the reply comes out under that name
 
+The file opens with the time of each export it has had, and each speaker's block carries the time it last grew, so that the reader of a re-export can tell what an earlier one held.
+
 Report the path it prints, or its error verbatim.

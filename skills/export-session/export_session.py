@@ -22,6 +22,7 @@ RULE = re.compile(r" {0,3}([-*_])(?: *\1){2,} *")
 SPEAKER = re.compile(r"\*\*([^*\n:]+):\*\*[ \t]*")
 # Gemini's transcript names the model only when the user picks one, in a notice injected into their next input
 MODEL_CHOICE = re.compile(r"changed setting `Model Selection` from .*? to (.+?)\.(?:\s|$)")
+EXPORTED = "Exported: "
 
 
 def records(path):
@@ -109,6 +110,11 @@ def model_word(model, harness):
     return re.sub(r"[^a-z0-9]+", "-", name).strip("-")
 
 
+# A record's time is under "timestamp" in Claude Code and Codex, and under "created_at" in Antigravity
+def time_of(record):
+    return record.get("timestamp") or record.get("created_at")
+
+
 def origin_kind(holder):
     return (holder.get("origin") or {}).get("kind")
 
@@ -171,11 +177,11 @@ def codex_text(content):
 
 
 def read_codex_session(path, user, assistant, parties):
-    turns, reply, humans, exporting = [], [], 0, False
+    turns, reply, humans, exporting, ended = [], [], 0, False, None
 
     def flush():
         if reply and not exporting:
-            turns.append((assistant, "\n\n".join(reply)))
+            turns.append((assistant, "\n\n".join(reply), ended))
         reply.clear()
 
     # UI events distinguish dialogue from injected context and its duplicate model inputs
@@ -194,6 +200,8 @@ def read_codex_session(path, user, assistant, parties):
             if role == "user" and (payload.get("images") or payload.get("local_images")):
                 text = (text + "\n\n[image]").strip()
         elif kind in ("task_complete", "task_aborted", "turn_aborted"):
+            # A reply is timed by its turn's end, so one an export caught open is newer than that export in the next
+            ended = time_of(record)
             flush()
             exporting = False
             continue
@@ -205,9 +213,10 @@ def read_codex_session(path, user, assistant, parties):
             exporting = text is None
             if text:
                 humans += 1
-                turns.append(speaker_of(text, user, parties))
+                turns.append((*speaker_of(text, user, parties), time_of(record)))
         elif role == "assistant" and text:
             reply.append(text)
+            ended = time_of(record)
     if humans == 0:
         sys.exit(f"export-session: no message in {path} came from the user; the transcript format may have changed")
     # An open turn can contain the export command's own progress messages
@@ -215,12 +224,13 @@ def read_codex_session(path, user, assistant, parties):
 
 
 def read_session(path, user, assistant, parties):
-    turns, reply, humans, exporting, waiting = [], [], 0, False, False
+    # ended is the time of the last text or tool result of the reply being gathered, which every record adding to it sets
+    turns, reply, humans, exporting, waiting, ended = [], [], 0, False, False, None
 
     def flush():
         # An export's own turn replies with nothing but the file it wrote
         if reply and not exporting:
-            turns.append((assistant, "\n\n".join(reply)))
+            turns.append((assistant, "\n\n".join(reply), ended))
         reply.clear()
 
     def end_turn():
@@ -228,11 +238,11 @@ def read_session(path, user, assistant, parties):
         flush()
         exporting = False
 
-    def said(text):
+    def said(text, time):
         nonlocal humans
         if text:
             humans += 1
-            turns.append(speaker_of(text, user, parties))
+            turns.append((*speaker_of(text, user, parties), time))
 
     for record in records(path):
         # Subagent traffic
@@ -249,12 +259,15 @@ def read_session(path, user, assistant, parties):
             for block in message.get("content") or []:
                 if block.get("type") == "text" and block["text"].strip():
                     reply.append(block["text"].strip())
+                    ended = time_of(record)
                 elif block.get("type") == "tool_use":
                     waiting = True
         elif kind == "user":
             content = (record.get("message") or {}).get("content")
             if isinstance(content, list) and all(block.get("type") == "tool_result" for block in content):
                 waiting = False
+                # A tool's result times the reply that called it, so one an export caught waiting is newer than that export in the next
+                ended = time_of(record)
                 continue
             # Injected context continues a turn, where any other input opens one
             if not record.get("isMeta"):
@@ -264,31 +277,33 @@ def read_session(path, user, assistant, parties):
                 if text is None:
                     exporting = True
                 else:
-                    said(text)
+                    said(text, time_of(record))
         elif kind == "attachment":
             attachment = record.get("attachment") or {}
             # A message typed while Claude Code works is absorbed into the running turn instead of stored as a user record
             if attachment.get("type") == "queued_command" and origin_kind(attachment) == "human":
                 # What the turn said before the message arrived answered what came before it
                 flush()
-                said(human_text(attachment.get("prompt")))
+                said(human_text(attachment.get("prompt")), time_of(record))
         # Antigravity's planner replies and calls tools in one record
         elif kind == "PLANNER_RESPONSE" and source == "MODEL":
             text = (record.get("content") or "").strip()
             if text:
                 reply.append(text)
+                ended = time_of(record)
             if record.get("tool_calls"):
                 waiting = True
         # Antigravity logs a tool's result under the model's name, so it ends the wait without a reply
         elif kind == "GENERIC" and source == "MODEL":
             waiting = False
+            ended = time_of(record)
         elif kind == "USER_INPUT" and source == "USER_EXPLICIT":
             end_turn()
             text = antigravity_text(record)
             if text is None:
                 exporting = True
             else:
-                said(text)
+                said(text, time_of(record))
     # A turn still waiting on a tool when the transcript ends is the one running this export
     if not waiting:
         end_turn()
@@ -343,20 +358,21 @@ def voices(mirror, user):
 # A recording handed over is its speakers' own words, so its mirror takes the command's place
 def lift_mirrors(turns, user, assistant):
     lifted = []
-    for speaker, text in turns:
+    for speaker, text, time in turns:
         handed = speaker == assistant and lifted and lifted[-1][0] == user and handoff(lifted[-1][1])
         split = mirror_of(text) if handed else None
         if split is None:
-            lifted.append((speaker, text))
+            lifted.append((speaker, text, time))
             continue
         mirror, answer = split
-        command = lifted[-1]
-        # The same command sent again before any reply leaves copies that nothing answered
-        while lifted and lifted[-1] == command:
+        command = lifted[-1][:2]
+        # The same command sent again before any reply leaves copies that nothing answered, each with a time of its own
+        while lifted and lifted[-1][:2] == command:
             lifted.pop()
-        lifted += voices(mirror, user)
+        # The recording's own times are unknown, so its speakers take the time their words were written down
+        lifted += [(voice, words, time) for voice, words in voices(mirror, user)]
         if answer:
-            lifted.append((speaker, answer))
+            lifted.append((speaker, answer, time))
     return lifted
 
 
@@ -365,20 +381,43 @@ def id_line(session):
     return f"Session: {session} · "
 
 
-def render(title, session, harness, model, turns):
+def local(time, precision):
+    """A time on the exporting machine's clock, cut to the precision named, with its offset from UTC."""
+    # Harnesses write fractions of a second at lengths fromisoformat reads only from Python 3.11, as it does Z
+    whole = re.sub(r"\.\d+", "", time).replace("Z", "+00:00")
+    return datetime.datetime.fromisoformat(whole).astimezone().isoformat(timespec=precision)
+
+
+def exported(path):
+    """The times on an export's own line, oldest first, or none where it has no such line."""
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if line.startswith(EXPORTED):
+                return line[len(EXPORTED):].strip().split(" · ")
+            # Past the title every line is a speaker's, who may open one with the same word
+            if line.startswith("# "):
+                break
+    return []
+
+
+def render(title, session, harness, model, turns, exports):
     merged = []
-    for speaker, text in turns:
+    for speaker, text, time in turns:
         if merged and merged[-1][0] == speaker:
             merged[-1][1].append(text)
+            # A block is as new as what it last gained, or of no known time where that has none
+            merged[-1][2] = time
         else:
-            merged.append((speaker, [text]))
+            merged.append([speaker, [text], time])
     # The id leads the file, so a search for it finds the export and the command beside it reopens the session
     # The model sits beside the id, not on each label, so exports of one prompt stay distinguishable without splitting a turn where the model changed
     lines = [f"{id_line(session)}{model + ' · ' if model else ''}`{RESUME[harness]} {session}`", ""] if session else []
-    lines.append(f"# {title}")
+    # A re-export overwrites the last, so the line keeps each one's time, and a block timed after one was not in it
+    # Every time is rendered anew, so a file holds one offset however many zones its exports were made in
+    lines += [EXPORTED + " · ".join(local(time, "seconds") for time in exports), "", f"# {title}"]
     # A speaker's headings and rules render as the page's own
-    for speaker, texts in merged:
-        lines += ["", f"**{speaker}:**", "", "\n\n".join(texts)]
+    for speaker, texts, time in merged:
+        lines += ["", f"**{speaker}:**{' ' + local(time, 'minutes') if time else ''}", "", "\n\n".join(texts)]
     return "\n".join(lines) + "\n"
 
 
@@ -420,6 +459,8 @@ def main():
     if len(set(names)) < len(names):
         parser.error(f"--user, each --party and {assistant} need distinct names, since blocks under one name merge")
 
+    # Taken before the transcript is read, so no turn this export misses is timed ahead of it
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
     reader = read_codex_session if harness == "Codex" else read_session
     turns = lift_mirrors(reader(path, args.user, assistant, set(args.party)), args.user, assistant)
     model = model_of(path, harness)
@@ -433,8 +474,12 @@ def main():
     out = target(out, session)
     if os.path.realpath(out) == os.path.realpath(path):
         sys.exit("export-session: the output path is the source transcript; choose another --out")
+    # Only a file target() matched to this session by its id is an earlier export of it
+    earlier = exported(out) if session and os.path.exists(out) else []
+    # Rendered before the file is opened, so a time that cannot be read leaves the earlier export whole
+    page = render(args.title, session, harness, model, turns, [*earlier, now])
     with open(out, "w", encoding="utf-8") as f:
-        f.write(render(args.title, session, harness, model, turns))
+        f.write(page)
     print(out)
 
 
