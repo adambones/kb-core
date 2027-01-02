@@ -5,7 +5,7 @@ description: Turn a recording, or the machine transcript of one, into a polished
 
 1. **Prime the vocabulary.** Read any home the caller or the user names with the recording before the recording itself, so its names and terms are in mind as you hear or correct what was said. A file name is no such naming: a recorder often names a recording after where it was made.
 
-2. **Get the words.** Where you can hear audio, read the recording directly. Otherwise run `transcribe.sh` beside this file over it, in the background where a long recording would outlast the host's time limit for a command, and read the transcript it names; where it reports whisper.cpp, its model or ffmpeg missing, pass on what it says to install. A machine transcript handed over in place of a recording is read as it is.
+2. **Get the words.** Where you can hear audio, read the recording directly. Where your host gives you a recording one window of time at a time, take its length first from a tool that measures it, or failing one from the user, and plan the windows to cover that length and end with it: windows planned on a length you judged ask for audio past the end, which fails each time it is asked for, or stop short of it, which nothing reports. Where you cannot hear audio, run `transcribe.sh` beside this file over the recording, in the background where a long recording would outlast the host's time limit for a command, and read the transcript it names; where it reports whisper.cpp, its model or ffmpeg missing, pass on what it says to install. A machine transcript handed over in place of a recording is read as it is.
 
 3. **Mirror what was said.**
    - Fix transcription errors against the names and terms the knowledge base uses
