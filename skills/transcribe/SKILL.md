@@ -1,6 +1,6 @@
 ---
 name: transcribe
-description: Turn a recording, or the machine transcript of one, into a polished mirror of what was said — written to the file a caller names, or into the reply, where a recording of the user alone stands as their message — invoke whenever the user hands over a recording, typed command or not
+description: Turn a recording, or the machine transcript of one, into a polished mirror of what was said — written to a file, where one is named or the knowledge base declares a slot for such transcripts, and otherwise into the reply, where a recording of the user alone stands as their message — invoke whenever the user hands over a recording, typed command or not
 ---
 
 1. **Prime the vocabulary.** Read any home the caller or the user names with the recording before the recording itself, so its names and terms are in mind as you hear or correct what was said. A file name is no such naming: a recorder often names a recording after where it was made.
@@ -12,6 +12,8 @@ description: Turn a recording, or the machine transcript of one, into a polished
    - Unless the recording is of the user alone, open each turn with its speaker's label, `**Name:**`, by the name a caller gives or the knowledge base uses, attributed by voice where you hear it and otherwise by what is said, and mark a turn nothing attributes `Unclear`. A voice in the background takes no part
    - Make small fixes to grammar and punctuation, and trim stutters, false starts and excess filler. Keep each speaker's words, order and colour: never summarise or paraphrase
 
-4. **Deliver it.**
-   - **To a file**, where a caller or the user names one: Markdown opening with a title for the conversation and its date where known, and no preamble
-   - **Into the reply** otherwise, as a blockquote. A recording of the user alone, handed over with no other instruction, is their message: a rule beneath the mirror, then the answer to it
+4. **Deliver it** where a caller or the user says, and otherwise:
+   - **To a file**, where the recording is not of the user alone and a slot the knowledge base declares admits its transcript. Place and name the file as the transcripts already in that slot are, and ask before writing where its name is taken or the slot shows no place for it
+   - **Into the reply**, as a blockquote, wherever else. A recording of the user alone, handed over with no other instruction, is their message: a rule beneath the mirror, then the answer to it
+
+   A file is Markdown opening with a title for the conversation and its date where known, and no preamble. The reply that follows one says where it went, how many turns it left `Unclear` and each name or term it guessed, and quotes nothing from it.
